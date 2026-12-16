@@ -123,6 +123,12 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 </section>
 
 <section class="card">
+<h2>賽程／對戰表</h2>
+<p class="muted">抽號後自動產生。裁判或主辦點勝者名字，就自動晉級下一輪。選手掃 QR 可以查自己下一場打誰。</p>
+<div id="bracket"><p class="muted">尚未抽號</p></div>
+</section>
+
+<section class="card">
 <h2>抽號結果</h2>
 <div id="slots" class="slots"><p class="muted">尚未抽號</p></div>
 </section>
@@ -196,6 +202,25 @@ function render() {
     }
     $("slots").innerHTML = html;
   }
+  const matches = state.matches || [];
+  if (!matches.length) {
+    $("bracket").innerHTML = '<p class="muted">尚未抽號</p>';
+  } else {
+    const rounds = [...new Set(matches.map(m => m.round))];
+    const current = rounds.find(r => matches.some(m => m.round === r && !m.winner && m.a && m.b));
+    let bh = current ? `<p><strong>目前打到：${matches.find(m => m.round === current).label}</strong></p>` : '<p><strong>比賽已結束</strong></p>';
+    for (const r of rounds) {
+      bh += `<h3>${matches.find(m => m.round === r).label}</h3>`;
+      for (const m of matches.filter(x => x.round === r)) {
+        const aTxt = m.a ? escapeHtml(m.a.label) : "等待晉級";
+        const bTxt = m.b ? escapeHtml(m.b.label) : "等待晉級";
+        if (m.winner) bh += `<div>${aTxt} vs ${bTxt} → 勝：<strong>${escapeHtml(m.winner.label)}</strong>${m.auto ? "（輪空）" : ""}</div>`;
+        else if (m.a && m.b) bh += `<div style="margin:8px 0">${m.delayed ? '<strong style="color:#ffcf3f">晚點打</strong> ' : ''}<button onclick="setWinner('${m.id}','a')">${aTxt} 勝</button> <button onclick="setWinner('${m.id}','b')">${bTxt} 勝</button> <button class="secondary" onclick="setDelayed('${m.id}',${!m.delayed})">${m.delayed ? "取消晚點打" : "晚點打"}</button></div>`;
+        else bh += `<div>${aTxt} vs ${bTxt}</div>`;
+      }
+    }
+    $("bracket").innerHTML = bh;
+  }
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 window.addLife = async (id) => { await run("addLife", {id}); msg("已加一命，請到待收費排隊確認收費"); };
@@ -204,6 +229,8 @@ $("addPlayerBtn").onclick = async () => {
   $("newName").value = ""; $("newPin").value = "";
   msg("選手已新增，請到待收費排隊確認收費");
 };
+window.setDelayed = async (matchId, value) => { await run("setDelayed", {matchId, value}); msg(value ? "已標記晚點打，選手看得到" : "已取消晚點打"); };
+window.setWinner = async (matchId, side) => { if (!confirm("確認這位選手獲勝並晉級？")) return; await run("setWinner", {matchId, side}); msg("已晉級"); };
 window.togglePaid = async (id, value) => { await run("setPaid", {id, value}); msg("收費狀態已更新"); };
 window.toggleArrived = async (id, value) => { await run("setArrived", {id, value}); msg("報到狀態已更新"); };
 

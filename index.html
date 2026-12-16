@@ -35,7 +35,12 @@ small{color:#aeb8d4}
     <div id="result"></div>
     <div id="error"></div>
   </section>
-  <p><small>報到後請到主辦櫃檯確認繳費。抽號後再掃一次 QR，輸入暱稱和末四碼，就能查自己的號碼和第幾盤。</small></p>
+  <section class="card" style="margin-top:18px">
+<h2 style="margin-top:0">目前賽程</h2>
+<button id="bracketBtn" style="background:#2b375c;color:#fff">查看目前打到哪了</button>
+<div id="bracket" style="margin-top:14px;line-height:1.8"></div>
+</section>
+<p><small>報到後請到主辦櫃檯確認繳費。抽號後再掃一次 QR，輸入暱稱和末四碼，就能查自己的號碼和第幾盤。</small></p>
 </main>
 <script src="config.js"></script>
 <script src="core.js"></script>
@@ -56,6 +61,8 @@ $("btn").onclick = async () => {
     if (p.numbers && p.numbers.length) {
       const perTable = BB.cfg.capacity / BB.cfg.tables;
       numbersHtml = p.numbers.map(n => "<div style='font-size:34px;font-weight:900;line-height:1.3'>號碼 " + n + " 號</div><div>第 " + (Math.floor((n - 1) / perTable) + 1) + " 盤</div>").join("");
+      if (p.champion) numbersHtml += "<div style='font-size:28px;font-weight:900'>冠軍！</div>";
+      else if (p.nextMatches && p.nextMatches.length) numbersHtml += p.nextMatches.map(m => "<div>下一場：" + m.roundLabel + "，對手 " + m.opponent + (m.delayed ? " <strong>（晚點打）</strong>" : "") + "</div>").join("");
     } else if (p.paid) {
       numbersHtml = "<div>尚未抽號，抽號後再掃 QR 查號碼</div>";
     }
@@ -69,6 +76,22 @@ $("btn").onclick = async () => {
     $("btn").disabled = false;
     $("btn").textContent = "我要報到／查我的號碼";
   }
+};
+$("bracketBtn").onclick = async () => {
+  $("bracket").textContent = "讀取中…";
+  try {
+    const r = await BB.call("publicBracket", {});
+    if (!r.matches || !r.matches.length) { $("bracket").textContent = "尚未抽號，抽號後這裡會顯示賽程。"; return; }
+    let html = "<strong>" + (r.currentLabel ? "目前打到：" + r.currentLabel : "比賽已結束") + "</strong>";
+    const rounds = [...new Set(r.matches.map(m => m.round))];
+    for (const round of rounds) {
+      html += "<h3>" + r.matches.find(m => m.round === round).label + "</h3>";
+      for (const m of r.matches.filter(x => x.round === round)) {
+        html += "<div>" + (m.a || "等待晉級") + " vs " + (m.b || "等待晉級") + (m.winner ? " → 勝：<strong>" + m.winner + "</strong>" : (m.delayed ? " <strong style='color:#ffcf3f'>（晚點打）</strong>" : "")) + "</div>";
+      }
+    }
+    $("bracket").innerHTML = html;
+  } catch (e) { $("bracket").textContent = e.message; }
 };
 </script>
 </body>

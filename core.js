@@ -36,10 +36,55 @@ window.BB = (() => {
     }
     return a;
   }
+
+  function roundLabel(capacity, round) {
+    const remaining = capacity / Math.pow(2, round - 1);
+    if (remaining === 2) return "決賽";
+    if (remaining === 4) return "四強";
+    return remaining + "強";
+  }
+  function buildMatches(s) {
+    const matches = [];
+    const rounds = Math.round(Math.log2(s.capacity));
+    for (let r = 1; r <= rounds; r++) {
+      const count = s.capacity / Math.pow(2, r);
+      for (let i = 0; i < count; i++) {
+        let a = null, b = null;
+        if (r === 1) {
+          const sa = s.slots[i * 2], sb = s.slots[i * 2 + 1];
+          a = sa ? {playerId: sa.playerId, label: sa.label, slot: i * 2 + 1} : null;
+          b = sb ? {playerId: sb.playerId, label: sb.label, slot: i * 2 + 2} : null;
+        }
+        matches.push({id: "r" + r + "m" + i, round: r, index: i, label: roundLabel(s.capacity, r), a, b, winner: null});
+      }
+    }
+    s.matches = matches;
+    // 輪空自動晉級
+    matches.filter(m => m.round === 1).forEach(m => {
+      if (m.a && !m.b) setWinnerInState(s, m.id, "a", true);
+      else if (m.b && !m.a) setWinnerInState(s, m.id, "b", true);
+    });
+  }
+  function setWinnerInState(s, matchId, side, auto) {
+    const m = (s.matches || []).find(x => x.id === matchId);
+    if (!m) throw new Error("找不到比賽");
+    const w = side === "a" ? m.a : m.b;
+    if (!w) throw new Error("這一邊還沒有選手");
+    m.winner = w;
+    m.auto = !!auto;
+    const next = (s.matches || []).find(x => x.round === m.round + 1 && x.index === Math.floor(m.index / 2));
+    if (next) {
+      if (m.index % 2 === 0) next.a = w; else next.b = w;
+    }
+  }
+
   function publicPlayer(p, s) {
     const numbers = [];
     (s.slots || []).forEach((v, i) => { if (v && v.playerId === p.id) numbers.push(i + 1); });
-    return {name: p.name, kind: p.kind, lives: p.lives, arrived: p.arrived, paid: p.paid, numbers};
+    const nextMatches = (s.matches || []).filter(m => !m.winner && ((m.a && m.a.playerId === p.id) || (m.b && m.b.playerId === p.id)))
+        .map(m => ({roundLabel: m.label, delayed: !!m.delayed, opponent: (m.a && m.a.playerId === p.id ? (m.b ? m.b.label : "等待對手") : (m.a ? m.a.label : "等待對手"))}));
+      const champion = (s.matches || []).some(m => m.label === "決賽" && m.winner && m.winner.playerId === p.id);
+      return {name: p.name, kind: p.kind, lives: p.lives, arrived: p.arrived, paid: p.paid, numbers, nextMatches, champion};
   }
   function applyLocal(s, action, data) {
     if (action === "checkin") {
@@ -49,6 +94,11 @@ window.BB = (() => {
       p.arrived = true;
       p.checkedAt = p.checkedAt || new Date().toISOString();
       return {player: publicPlayer(p, s), already};
+    }
+    if (action === "publicBracket") {
+      const matches = (s.matches || []).map(m => ({round:m.round,index:m.index,label:m.label,a:m.a?m.a.label:null,b:m.b?m.b.label:null,winner:m.winner?m.winner.label:null,auto:!!m.auto,delayed:!!m.delayed}));
+      const cur = matches.find(m => !m.winner && m.a && m.b);
+      return {eventName:s.eventName, capacity:s.capacity, matches, currentLabel: cur ? cur.label : null};
     }
     if (action === "adminState") return {state: s};
     if (action === "saveSettings") {
@@ -69,6 +119,25 @@ window.BB = (() => {
       if (!Array.isArray(data.players) || !data.players.length) throw new Error("名單是空的");
       s.players = data.players;
       s.slots = [];
+      return {state: s};
+    }
+    if (action === "addPlayer") {
+      const name = String(data.name || "").trim();
+      const pin = String(data.pin || "").trim();
+      const lives = Number(data.lives || 1);
+      if (!name) throw new Error("請輸入暱稱");
+      if (!/^\d{4}$/.test(pin)) throw new Error("身分證末四碼要是四位數字");
+      if (!Number.isInteger(lives) || lives < 1 || lives > s.maxLives) throw new Error("命數不正確");
+      if (s.players.some(x => x.name === name && x.pin === pin)) throw new Error("這位選手已經在名單裡了");
+      s.players.push({id:"p"+Date.now(),name,pin,lives,kind:data.kind==="候補"?"候補":"正式",arrived:true,paid:false});
+      s.slots = [];
+      return {state: s};
+    }
+    if (action === "addLife") {
+      const p = s.players.find(x => x.id === data.id);
+      if (!p) throw new Error("找不到選手");
+      if (p.lives >= s.maxLives) throw new Error(p.name + " 已經是最多命了");
+      p.lives += 1; p.paid = false; s.slots = [];
       return {state: s};
     }
     if (action === "setPaid" || action === "setArrived") {
@@ -119,17 +188,29 @@ window.BB = (() => {
         chosenPairs.forEach((pair, idx) => { out[pair * 2 + (idx % 2)] = shuffled[idx]; });
       }
       s.slots = out;
+      buildMatches(s);
       return {state: s};
     }
     if (action === "swap") {
       const a = Number(data.a) - 1, b = Number(data.b) - 1;
       if (!s.slots.length || a < 0 || b < 0 || a >= s.capacity || b >= s.capacity) throw new Error("請先抽號並輸入有效號碼");
       [s.slots[a], s.slots[b]] = [s.slots[b], s.slots[a]];
+      buildMatches(s);
+      return {state: s};
+    }
+    if (action === "setDelayed") {
+      const m = (s.matches || []).find(x => x.id === data.matchId);
+      if (!m) throw new Error("找不到比賽");
+      m.delayed = !!data.value;
+      return {state: s};
+    }
+    if (action === "setWinner") {
+      setWinnerInState(s, data.matchId, data.side, false);
       return {state: s};
     }
     if (action === "resetDay") {
       s.players.forEach(p => { p.arrived = false; p.paid = false; p.checkedAt = ""; if (p.kind === "遞補") p.kind = "候補"; });
-      s.slots = [];
+      s.slots = []; s.matches = [];
       return {state: s};
     }
     throw new Error("未知操作：" + action);
