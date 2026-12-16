@@ -96,6 +96,18 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 </section>
 
 <section class="card">
+<h2>現場新增／買命</h2>
+<p class="muted">現場報名的人在這裡新增，新增完會直接出現在待收費排隊。已經在名單裡的人要加買一命，在下面名單按他的「加一命」。</p>
+<div class="grid">
+<div><label>暱稱</label><input id="newName" placeholder="例如：小明"></div>
+<div><label>身分證末四碼</label><input id="newPin" inputmode="numeric" maxlength="4" placeholder="1234"></div>
+<div><label>命數</label><input id="newLives" type="number" min="1" value="1"></div>
+<div><label>資格</label><input id="newKind" placeholder="正式或候補" value="正式"></div>
+</div>
+<button id="addPlayerBtn">新增選手（已到場，待收費）</button>
+</section>
+
+<section class="card">
 <h2>待收費排隊</h2>
 <p class="muted">已報到但還沒繳費的人會出現在這裡，收了錢點一下就完成。兩位工作人員可以同時開後台分工收費。</p>
 <div id="payQueue"></div>
@@ -163,7 +175,7 @@ function render() {
     .map(p => `<tr>
       <td><strong>${escapeHtml(p.name)}</strong></td>
       <td>••${escapeHtml(String(p.pin).slice(-2))}</td>
-      <td><span class="pill">${p.kind}</span> ${p.lives} 命</td>
+      <td><span class="pill">${p.kind}</span> ${p.lives} 命 <button class="secondary" onclick="addLife('${p.id}')">加一命</button></td>
       <td>${p.arrived ? '<span class="ok">已報到</span>' : '<span class="warn">未到</span>'}
         <button class="secondary" onclick="toggleArrived('${p.id}',${!p.arrived})">${p.arrived ? "取消" : "手動報到"}</button></td>
       <td>${p.kind === "候補" ? '<span class="muted">等待遞補</span>' :
@@ -186,6 +198,12 @@ function render() {
   }
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+window.addLife = async (id) => { await run("addLife", {id}); msg("已加一命，請到待收費排隊確認收費"); };
+$("addPlayerBtn").onclick = async () => {
+  await run("addPlayer", {name: $("newName").value, pin: $("newPin").value, lives: Number($("newLives").value || 1), kind: $("newKind").value.trim()});
+  $("newName").value = ""; $("newPin").value = "";
+  msg("選手已新增，請到待收費排隊確認收費");
+};
 window.togglePaid = async (id, value) => { await run("setPaid", {id, value}); msg("收費狀態已更新"); };
 window.toggleArrived = async (id, value) => { await run("setArrived", {id, value}); msg("報到狀態已更新"); };
 
