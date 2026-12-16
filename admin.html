@@ -68,7 +68,15 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 </section>
 
 <section class="card">
-<h2>匯入報名名單</h2>
+<h2>自動匯入報名表單</h2>
+<p class="muted">貼上 Google 表單「回覆試算表」的網址，按一次就把名單抓進來。表單需要有「報名暱稱」和「身分證末四碼」兩個問題；命數和正式／候補欄位有就自動讀，沒有就預設 1 命，依報名順序排正式，滿了自動變候補。已報到和已繳費狀態會保留。</p>
+<label>回覆試算表網址</label>
+<input id="formSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/...">
+<button id="importFormBtn">從報名表單自動匯入</button>
+</section>
+
+<section class="card">
+<h2>手動匯入報名名單</h2>
 <p class="muted">一行一位，格式：暱稱,身分證末四碼,命數,正式或候補<br>例如：K文,1234,2,正式</p>
 <textarea id="rosterText" placeholder="K文,1234,2,正式&#10;小明,5678,1,正式&#10;阿華,9012,1,候補"></textarea>
 <button id="importBtn">匯入並取代目前名單</button>
@@ -85,6 +93,12 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <div><label>換號：號碼 B</label><input id="swapB" type="number" min="1"></div>
 </div>
 <button id="swapBtn" class="secondary">交換號碼</button>
+</section>
+
+<section class="card">
+<h2>待收費排隊</h2>
+<p class="muted">已報到但還沒繳費的人會出現在這裡，收了錢點一下就完成。兩位工作人員可以同時開後台分工收費。</p>
+<div id="payQueue"></div>
 </section>
 
 <section class="card">
@@ -120,6 +134,7 @@ async function run(action, data = {}) {
   } catch (e) { msg("錯誤：" + e.message); throw e; }
 }
 function render() {
+  if (state && state.formSheetUrl && !$("formSheetUrl").value) $("formSheetUrl").value = state.formSheetUrl;
   if (!state) return;
   $("setName").value = state.eventName;
   $("setCapacity").value = state.capacity;
@@ -138,6 +153,10 @@ function render() {
     ["每條命", "NT$" + state.feePerLife]
   ];
   $("stats").innerHTML = stats.map(x => `<div class="stat"><span class="muted">${x[0]}</span><b>${x[1]}</b></div>`).join("");
+  const pending = state.players.filter(p => p.arrived && !p.paid && p.kind !== "候補");
+  $("payQueue").innerHTML = pending.length ? pending.map(p =>
+    `<button style="margin:6px 6px 0 0" onclick="togglePaid('${p.id}',true)">${escapeHtml(p.name)}・${p.lives} 命・收 NT$${p.lives*state.feePerLife}</button>`
+  ).join("") : '<p class="muted">目前沒有待收費的人</p>';
   const q = $("search").value.trim();
   $("tbody").innerHTML = state.players
     .filter(p => !q || p.name.includes(q))
@@ -195,6 +214,13 @@ $("importBtn").onclick = async () => {
   if (!confirm("匯入 " + players.length + " 位選手並取代目前名單？")) return;
   await run("importRoster", {players});
   msg("名單已匯入：" + players.length + " 人");
+};
+$("importFormBtn").onclick = async () => {
+  const url = $("formSheetUrl").value.trim();
+  if (!url) { msg("請先貼上回覆試算表網址"); return; }
+  if (!confirm("從報名表單匯入名單？已報到和已繳費狀態會保留。")) return;
+  const r = await run("importFromForm", {sheetUrl: url});
+  if (r && r.imported != null) msg("自動匯入完成：" + r.imported + " 人" + (r.skipped && r.skipped.length ? "，略過末四碼不正確：" + r.skipped.join("、") : ""));
 };
 $("lotteryBtn").onclick = async () => {
   const r = await run("lottery");
