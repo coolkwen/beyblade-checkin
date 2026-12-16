@@ -97,12 +97,10 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 
 <section class="card">
 <h2>現場新增／買命</h2>
-<p class="muted">現場報名的人在這裡新增，新增完會直接出現在待收費排隊。已經在名單裡的人要加買一命，在下面名單按他的「加一命」。</p>
+<p class="muted">現場報名的人只要填暱稱和身分證末四碼，新增完直接出現在待收費排隊。要買第二命，在下面名單按他的「加一命」。</p>
 <div class="grid">
 <div><label>暱稱</label><input id="newName" placeholder="例如：小明"></div>
 <div><label>身分證末四碼</label><input id="newPin" inputmode="numeric" maxlength="4" placeholder="1234"></div>
-<div><label>命數</label><input id="newLives" type="number" min="1" value="1"></div>
-<div><label>資格</label><input id="newKind" placeholder="正式或候補" value="正式"></div>
 </div>
 <button id="addPlayerBtn">新增選手（已到場，待收費）</button>
 </section>
@@ -202,7 +200,7 @@ function render() {
     }
     $("slots").innerHTML = html;
   }
-  const matches = state.matches || [];
+  const matches = (state.matches || []).filter(m => !m.empty);
   if (!matches.length) {
     $("bracket").innerHTML = '<p class="muted">尚未抽號</p>';
   } else {
@@ -225,7 +223,7 @@ function render() {
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 window.addLife = async (id) => { await run("addLife", {id}); msg("已加一命，請到待收費排隊確認收費"); };
 $("addPlayerBtn").onclick = async () => {
-  await run("addPlayer", {name: $("newName").value, pin: $("newPin").value, lives: Number($("newLives").value || 1), kind: $("newKind").value.trim()});
+  await run("addPlayer", {name: $("newName").value, pin: $("newPin").value, lives: 1, kind: "正式"});
   $("newName").value = ""; $("newPin").value = "";
   msg("選手已新增，請到待收費排隊確認收費");
 };
