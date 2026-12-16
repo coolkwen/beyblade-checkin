@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>陀螺比賽主辦後台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:#0d1220;color:#f4f6ff}
+main{max-width:980px;margin:auto;padding:22px 16px 60px}
+h1{font-size:30px;margin:8px 0}.sub{color:#aeb8d4;line-height:1.6}
+.card{background:#171f36;border:1px solid #2b375c;border-radius:16px;padding:18px;margin:16px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stat{background:#0d1220;border:1px solid #2b375c;border-radius:12px;padding:14px}.stat b{font-size:24px;display:block}
+label{display:block;font-weight:700;margin:12px 0 6px}
+input,textarea,select{width:100%;font:inherit;padding:11px;border-radius:10px;border:1px solid #3a4872;background:#0d1220;color:#fff}
+textarea{min-height:150px}
+button{font:inherit;font-weight:800;padding:11px 16px;border:0;border-radius:10px;background:#ffcf3f;color:#111;cursor:pointer;margin:6px 6px 6px 0}
+button.secondary{background:#2b375c;color:#fff}button.danger{background:#8a3049;color:#fff}
+table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1px solid #2b375c;text-align:left;vertical-align:middle}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;background:#2b375c;font-size:13px}
+.ok{color:#6ee7a0}.warn{color:#ffcf3f}.muted{color:#aeb8d4}
+#msg{white-space:pre-wrap;line-height:1.6}
+.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.slotbox{background:#0d1220;border:1px solid #2b375c;border-radius:12px;padding:12px;line-height:1.8}
+#qr{background:#fff;padding:14px;border-radius:14px;display:inline-block;min-height:180px;min-width:180px;color:#111}
+.demo{background:#3a2f10;border:1px solid #8a6d1f;border-radius:12px;padding:12px 14px;line-height:1.6}
+@media(max-width:640px){td:nth-child(2),th:nth-child(2){display:none}}
+</style>
+</head>
+<body>
+<main>
+<h1>主辦後台</h1>
+<p class="sub">64 席・450 元／條命・一人最多兩命。這些都可以在下面「比賽設定」自己更改。</p>
+<div id="demoNote" class="demo" hidden>目前是本機測試模式：虛擬名單只存在這台裝置。正式上線前請照安裝說明接上 Google 共用後台，並在 config.js 填入後台網址。</div>
+
+<section class="card">
+<h2>連線</h2>
+<label>主辦密碼（正式後台才需要，測試模式可留空）</label>
+<input id="token" type="password" placeholder="Apps Script 裡設定的 ADMIN_TOKEN">
+<button id="loadBtn">載入／重新整理</button>
+<p id="msg" class="muted"></p>
+</section>
+
+<section class="card">
+<h2>即時狀況</h2>
+<div class="grid" id="stats"></div>
+</section>
+
+<section class="card">
+<h2>選手掃 QR 報到</h2>
+<label>報到頁網址（正式上線後填選手要打開的 index.html 網址）</label>
+<input id="checkinUrl" placeholder="https://你的帳號.github.io/你的repo/">
+<button id="qrBtn">產生 QR Code</button>
+<div><div id="qr">填入網址後按產生</div></div>
+<p class="muted">把 QR Code 截圖或列印貼在現場，選手用自己手機掃描報到。</p>
+</section>
+
+<section class="card">
+<h2>比賽設定（可自己更改）</h2>
+<div class="grid">
+<div><label>比賽名稱</label><input id="setName"></div>
+<div><label>總席位</label><input id="setCapacity" type="number" min="2" step="2"></div>
+<div><label>每條命金額</label><input id="setFee" type="number" min="0"></div>
+<div><label>一人最多幾命</label><input id="setMaxLives" type="number" min="1" max="9"></div>
+<div><label>幾張桌／盤</label><input id="setTables" type="number" min="1"></div>
+</div>
+<button id="saveSettings">儲存設定</button>
+</section>
+
+<section class="card">
+<h2>匯入報名名單</h2>
+<p class="muted">一行一位，格式：暱稱,身分證末四碼,命數,正式或候補<br>例如：K文,1234,2,正式</p>
+<textarea id="rosterText" placeholder="K文,1234,2,正式&#10;小明,5678,1,正式&#10;阿華,9012,1,候補"></textarea>
+<button id="importBtn">匯入並取代目前名單</button>
+</section>
+
+<section class="card">
+<h2>比賽流程</h2>
+<button id="lotteryBtn">候補抽籤遞補</button>
+<button id="drawBtn">正式抽號</button>
+<button id="exportBtn" class="secondary">匯出名單 CSV</button>
+<button id="resetBtn" class="danger">重置報到與收費</button>
+<div class="grid">
+<div><label>換號：號碼 A</label><input id="swapA" type="number" min="1"></div>
+<div><label>換號：號碼 B</label><input id="swapB" type="number" min="1"></div>
+</div>
+<button id="swapBtn" class="secondary">交換號碼</button>
+</section>
+
+<section class="card">
+<h2>名單</h2>
+<input id="search" placeholder="搜尋暱稱">
+<div style="overflow:auto"><table>
+<thead><tr><th>選手</th><th>身分證末四碼</th><th>資格／命數</th><th>報到</th><th>收費</th></tr></thead>
+<tbody id="tbody"></tbody>
+</table></div>
+</section>
+
+<section class="card">
+<h2>抽號結果</h2>
+<div id="slots" class="slots"><p class="muted">尚未抽號</p></div>
+</section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let state = null;
+if (BB.demo) $("demoNote").hidden = false;
+$("checkinUrl").value = location.href.replace(/admin\.html.*$/, "index.html");
+
+function msg(t) { $("msg").textContent = t; }
+async function run(action, data = {}) {
+  try {
+    const r = await BB.call(action, data, $("token").value.trim());
+    if (r.state) { state = r.state; render(); }
+    return r;
+  } catch (e) { msg("錯誤：" + e.message); throw e; }
+}
+function render() {
+  if (!state) return;
+  $("setName").value = state.eventName;
+  $("setCapacity").value = state.capacity;
+  $("setFee").value = state.feePerLife;
+  $("setMaxLives").value = state.maxLives || 2;
+  $("setTables").value = state.tables || 4;
+  const arrived = state.players.filter(p => p.arrived);
+  const paidLives = state.players.filter(p => p.paid && p.kind !== "候補").reduce((a,p)=>a+p.lives,0);
+  const waitArrived = arrived.filter(p => p.kind === "候補").length;
+  const stats = [
+    ["總席位", state.capacity],
+    ["已報到", arrived.length + " 人"],
+    ["已繳費", paidLives + " 命"],
+    ["候補到場", waitArrived + " 人"],
+    ["收入", "NT$" + (paidLives * state.feePerLife).toLocaleString()],
+    ["每條命", "NT$" + state.feePerLife]
+  ];
+  $("stats").innerHTML = stats.map(x => `<div class="stat"><span class="muted">${x[0]}</span><b>${x[1]}</b></div>`).join("");
+  const q = $("search").value.trim();
+  $("tbody").innerHTML = state.players
+    .filter(p => !q || p.name.includes(q))
+    .map(p => `<tr>
+      <td><strong>${escapeHtml(p.name)}</strong></td>
+      <td>••${escapeHtml(String(p.pin).slice(-2))}</td>
+      <td><span class="pill">${p.kind}</span> ${p.lives} 命</td>
+      <td>${p.arrived ? '<span class="ok">已報到</span>' : '<span class="warn">未到</span>'}
+        <button class="secondary" onclick="toggleArrived('${p.id}',${!p.arrived})">${p.arrived ? "取消" : "手動報到"}</button></td>
+      <td>${p.kind === "候補" ? '<span class="muted">等待遞補</span>' :
+        `<button class="${p.paid ? "secondary" : ""}" onclick="togglePaid('${p.id}',${!p.paid})">${p.paid ? "已繳費（取消）" : "確認收費 NT$" + (p.lives*state.feePerLife)}</button>`}</td>
+    </tr>`).join("");
+  if (!state.slots || !state.slots.length) {
+    $("slots").innerHTML = '<p class="muted">尚未抽號</p>';
+  } else {
+    const per = Math.ceil(state.capacity / (state.tables || 4));
+    let html = "";
+    for (let t = 0; t < (state.tables || 4); t++) {
+      html += `<div class="slotbox"><h3>第 ${t+1} 盤</h3>`;
+      for (let i = t*per; i < Math.min((t+1)*per, state.capacity); i++) {
+        const v = state.slots[i];
+        html += `${i+1}：${v ? escapeHtml(v.label) : "輪空"}<br>`;
+      }
+      html += "</div>";
+    }
+    $("slots").innerHTML = html;
+  }
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+window.togglePaid = async (id, value) => { await run("setPaid", {id, value}); msg("收費狀態已更新"); };
+window.toggleArrived = async (id, value) => { await run("setArrived", {id, value}); msg("報到狀態已更新"); };
+
+$("loadBtn").onclick = async () => { await run("adminState"); msg("已載入最新資料：" + new Date().toLocaleTimeString()); };
+$("search").oninput = render;
+$("saveSettings").onclick = async () => {
+  await run("saveSettings", {
+    eventName: $("setName").value.trim(),
+    capacity: Number($("setCapacity").value),
+    feePerLife: Number($("setFee").value),
+    maxLives: Number($("setMaxLives").value),
+    tables: Number($("setTables").value)
+  });
+  msg("設定已儲存");
+};
+$("importBtn").onclick = async () => {
+  const maxLives = state ? (state.maxLives || 2) : 2;
+  const players = [];
+  for (const line of $("rosterText").value.split(/\n/).map(x=>x.trim()).filter(Boolean)) {
+    const [name, pin, livesRaw, kindRaw] = line.split(/[,，\t]/).map(x=>(x||"").trim());
+    const lives = Number(livesRaw || 1);
+    if (!name || !/^\d{4}$/.test(pin)) { msg("格式錯誤：" + line + "（需要暱稱和四位末碼）"); return; }
+    if (!Number.isInteger(lives) || lives < 1 || lives > maxLives) { msg(name + " 的命數必須是 1 到 " + maxLives + " 命"); return; }
+    players.push({id:"p"+Date.now()+"_"+players.length,name,pin,lives,kind:kindRaw==="候補"?"候補":"正式",arrived:false,paid:false,checkedAt:""});
+  }
+  if (!confirm("匯入 " + players.length + " 位選手並取代目前名單？")) return;
+  await run("importRoster", {players});
+  msg("名單已匯入：" + players.length + " 人");
+};
+$("lotteryBtn").onclick = async () => {
+  const r = await run("lottery");
+  msg(r.promoted && r.promoted.length ? "候補遞補：" + r.promoted.join("、") : "沒有候補遞補（可能席位已滿或候補未到場）");
+};
+$("drawBtn").onclick = async () => { await run("draw"); msg("抽號完成"); };
+$("swapBtn").onclick = async () => { await run("swap", {a:$("swapA").value,b:$("swapB").value}); msg("換號完成"); };
+$("resetBtn").onclick = async () => {
+  if (!confirm("清除全部報到、收費和抽號紀錄？名單會保留。")) return;
+  await run("resetDay"); msg("已重置");
+};
+$("exportBtn").onclick = () => {
+  if (!state) return;
+  const rows = [["暱稱","資格","命數","已報到","已繳費","抽號"]];
+  state.players.forEach(p => {
+    const nums=[]; (state.slots||[]).forEach((v,i)=>{if(v&&v.playerId===p.id)nums.push(i+1);});
+    rows.push([p.name,p.kind,p.lives,p.arrived?"是":"否",p.paid?"是":"否",nums.join(" ")]);
+  });
+  const csv = "\ufeff" + rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\n");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download="比賽名單.csv"; a.click();
+};
+$("qrBtn").onclick = () => {
+  const url = $("checkinUrl").value.trim();
+  if (!url) { msg("請先填報到頁網址"); return; }
+  $("qr").innerHTML = "";
+  if (window.QRCode) new QRCode($("qr"), {text:url,width:220,height:220});
+  else $("qr").textContent = url;
+};
+run("adminState").then(()=>msg("已載入")).catch(()=>{});
+setInterval(()=>{ if(document.visibilityState==="visible") run("adminState").catch(()=>{}); }, 15000);
+</script>
+</body>
+</html>
