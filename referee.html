@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>裁判賽程</title>
+<style>
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0f1424;color:#eef2ff}
+main{max-width:720px;margin:auto;padding:22px}
+.card{background:#1a2340;border:1px solid #2b375c;border-radius:18px;padding:20px;margin:16px 0}
+input,button{font-size:18px;border-radius:12px;padding:13px 16px}
+input{width:100%;box-sizing:border-box;border:1px solid #3a4a7a;background:#0f1424;color:#fff}
+button{border:0;background:#ffcf3f;color:#151515;font-weight:800;margin:4px 4px 4px 0}
+.secondary{background:#2b375c;color:#fff}
+.muted{color:#aab6d3}
+.delayed{color:#ffcf3f;font-weight:900}
+.match{margin:10px 0;line-height:1.7}
+</style>
+</head>
+<body>
+<main>
+<h1>裁判賽程</h1>
+<p class="muted">輸入主辦密碼後，可以點勝者晉級，也可以標記晚點打。選手在選手頁看得到。</p>
+<section class="card">
+<label>主辦密碼<input id="token" type="password" autocomplete="current-password"></label>
+<p><button id="loadBtn">進入裁判頁</button></p>
+<p id="msg" class="muted"></p>
+</section>
+<section class="card">
+<h2 style="margin-top:0">對戰表</h2>
+<div id="bracket"><p class="muted">尚未載入</p></div>
+</section>
+</main>
+<script src="config.js"></script>
+<script src="core.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let state = null;
+async function run(action, data) {
+  const r = await BB.call(action, data || {}, $("token").value.trim());
+  if (r.state) { state = r.state; render(); }
+  return r;
+}
+function render() {
+  const matches = ((state && state.matches) || []).filter(m => !m.empty);
+  if (!matches.length) { $("bracket").innerHTML = '<p class="muted">尚未抽號，主辦抽號後這裡會出現對戰表。</p>'; return; }
+  const rounds = [...new Set(matches.map(m => m.round))];
+  const current = rounds.find(r => matches.some(m => m.round === r && !m.winner && m.a && m.b));
+  let html = current ? `<p><strong>目前打到：${matches.find(m => m.round === current).label}</strong></p>` : '<p><strong>比賽已結束</strong></p>';
+  for (const r of rounds) {
+    html += `<h3>${matches.find(m => m.round === r).label}</h3>`;
+    for (const m of matches.filter(x => x.round === r)) {
+      const a = m.a ? esc(m.a.label) : "等待晉級";
+      const b = m.b ? esc(m.b.label) : "等待晉級";
+      if (m.winner) html += `<div class="match">${a} vs ${b} → 勝：<strong>${esc(m.winner.label)}</strong>${m.auto ? "（輪空）" : ""}</div>`;
+      else if (m.a && m.b) html += `<div class="match">${m.delayed ? '<span class="delayed">晚點打</span> ' : ''}<button onclick="setWinner('${m.id}','a')">${a} 勝</button><button onclick="setWinner('${m.id}','b')">${b} 勝</button><button class="secondary" onclick="setDelayed('${m.id}',${!m.delayed})">${m.delayed ? "取消晚點打" : "晚點打"}</button></div>`;
+      else html += `<div class="match">${a} vs ${b}</div>`;
+    }
+  }
+  $("bracket").innerHTML = html;
+}
+window.setWinner = async (matchId, side) => {
+  if (!confirm("確認這位選手獲勝並晉級？")) return;
+  try { await run("setWinner", {matchId, side}); $("msg").textContent = "已晉級"; }
+  catch (e) { $("msg").textContent = e.message; }
+};
+window.setDelayed = async (matchId, value) => {
+  try { await run("setDelayed", {matchId, value}); $("msg").textContent = value ? "已標記晚點打" : "已取消晚點打"; }
+  catch (e) { $("msg").textContent = e.message; }
+};
+$("loadBtn").onclick = async () => {
+  try { await run("adminState"); $("msg").textContent = "已載入，賽程會自動更新"; }
+  catch (e) { $("msg").textContent = e.message; }
+};
+setInterval(() => { if (state && !document.hidden) run("adminState").catch(() => {}); }, 15000);
+</script>
+</body>
+</html>
