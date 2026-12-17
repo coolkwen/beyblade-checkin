@@ -22,11 +22,32 @@ small{color:#aeb8d4}
 </head>
 <body>
 <main>
-  <span class="badge">64 席・450 元／條命</span>
+  <span class="badge" id="badge">讀取比賽設定中…</span>
   <h1 id="title">陀螺比賽報到</h1>
-  <p class="sub">到現場後輸入報名暱稱和身分證末四碼，按下報到就完成。候補選手報到後請等待主辦抽籤遞補。</p>
+  <div id="eventInfo" class="card" style="margin-bottom:18px;line-height:1.8">讀取比賽資訊中…</div>
+  <p class="sub">賽前先在這裡報名，比賽當天到現場輸入同樣的暱稱和身分證末四碼報到。候補選手報到後請等待主辦抽籤遞補。</p>
   <div id="demoNote" class="demo" hidden>目前是本機測試模式，資料只存在這台裝置。測試帳號：暱稱「選手1」、身分證末四碼「0001」。</div>
+  <section class="card" style="margin-bottom:18px">
+    <h2 style="margin-top:0">線上報名</h2>
+    <label for="regName">暱稱</label>
+    <input id="regName" autocomplete="off" placeholder="例如：K文">
+    <label for="regPin">身分證末四碼</label>
+    <input id="regPin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="例如：1234">
+    <label for="regPhone">電話號碼</label>
+    <input id="regPhone" inputmode="tel" autocomplete="tel" placeholder="09xxxxxxxx">
+    <label for="regGroup">群組暱稱</label>
+    <input id="regGroup" autocomplete="off" placeholder="你在 LINE 群組裡的名字">
+    <div id="groupLink" style="margin-top:14px;line-height:1.7"></div>
+    <button id="regBtn">我要報名</button>
+    <div id="regResult" style="margin-top:14px;line-height:1.7"></div>
+  </section>
+  <section class="card" style="margin-bottom:18px">
+    <h2 style="margin-top:0">報名名單</h2>
+    <button id="rosterBtn" style="background:#2b375c;color:#fff">查看正選／候補名單</button>
+    <div id="roster" style="margin-top:14px;line-height:1.8"></div>
+  </section>
   <section class="card">
+    <h2 style="margin-top:0">現場報到／查號碼</h2>
     <label for="name">報名暱稱</label>
     <input id="name" autocomplete="off" placeholder="例如：K文">
     <label for="pin">身分證末四碼</label>
@@ -77,11 +98,51 @@ $("btn").onclick = async () => {
     $("btn").textContent = "我要報到／查我的號碼";
   }
 };
+BB.call("publicRoster", {}).then(r => {
+  $("title").textContent = r.eventName;
+  $("badge").textContent = r.capacity + " 席・" + r.feePerLife + " 元／條命";
+  $("eventInfo").innerHTML = "<strong>報名費：" + r.feePerLife + " 元／條命</strong>（一人最多 " + r.maxLives + " 命，現場繳費）" +
+    (r.prizeText ? "<br><br><strong>獎品</strong><br>" + r.prizeText.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\n/g,"<br>") : "") +
+    "<br><br>正選 " + r.formalLives + "／" + r.capacity + " 席" + (r.waitlist.length ? "，候補 " + r.waitlist.length + " 人" : "") +
+    (r.registrationOpen ? "" : "<br><strong>報名已截止</strong>");
+  if (r.groupLink) $("groupLink").innerHTML = '還沒加入群組？<a href="' + r.groupLink.replace(/"/g,"") + '" target="_blank" rel="noopener" style="color:#ffcf3f;font-weight:800">點這裡加入 LINE 群組</a>';
+}).catch(() => { $("eventInfo").textContent = "比賽資訊讀取失敗，請重新整理"; });
+$("regBtn").onclick = async () => {
+  $("regBtn").disabled = true;
+  try {
+    const r = await BB.call("register", {name: $("regName").value, pin: $("regPin").value, phone: $("regPhone").value, groupName: $("regGroup").value});
+    $("regResult").innerHTML = "<strong>" + (r.already ? "你已經報名過了" : "報名成功") + "</strong><br>" +
+      r.player.name + "｜" + (r.player.kind === "候補" ? "候補第 " + r.position + " 位（名額已滿）" : "正選第 " + r.position + " 位") +
+      "<br>比賽當天到現場，用同樣的暱稱和末四碼在下面報到，費用現場繳。";
+    loadRoster();
+  } catch (e) { $("regResult").textContent = e.message; }
+  $("regBtn").disabled = false;
+};
+async function loadRoster() {
+  $("roster").textContent = "讀取中…";
+  try {
+    const r = await BB.call("publicRoster", {});
+    if (r.eventName) $("title").textContent = r.eventName;
+    $("badge").textContent = r.capacity + " 席・" + (r.feePerLife != null ? r.feePerLife : BB.cfg.feePerLife) + " 元／條命" +
+      (r.registrationOpen ? "" : "・報名已截止");
+    const list = arr => arr.length ? arr.map((n,i) => (i+1) + ". " + n).join("<br>") : "（還沒有人）";
+    $("roster").innerHTML =
+      "<strong>正選 " + r.formalLives + "／" + r.capacity + " 席</strong><br>" + list(r.formal) +
+      "<br><br><strong>候補 " + r.waitlist.length + " 人</strong><br>" + list(r.waitlist) +
+      (r.registrationOpen ? "" : "<br><br>報名已截止");
+  } catch (e) {
+    $("badge").textContent = BB.cfg.capacity + " 席・" + BB.cfg.feePerLife + " 元／條命";
+    $("roster").textContent = e.message;
+  }
+}
+$("rosterBtn").onclick = loadRoster;
+loadRoster();
 $("bracketBtn").onclick = async () => {
   $("bracket").textContent = "讀取中…";
   try {
     const r = await BB.call("publicBracket", {});
-    if (!r.matches || !r.matches.length) { $("bracket").textContent = "尚未抽號，抽號後這裡會顯示賽程。"; return; }
+    r.matches = (r.matches || []).filter(m => !m.empty);
+    if (!r.matches.length) { $("bracket").textContent = "尚未抽號，抽號後這裡會顯示賽程。"; return; }
     let html = "<strong>" + (r.currentLabel ? "目前打到：" + r.currentLabel : "比賽已結束") + "</strong>";
     const rounds = [...new Set(r.matches.map(m => m.round))];
     for (const round of rounds) {

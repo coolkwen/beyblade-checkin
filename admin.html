@@ -63,17 +63,15 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <div><label>每條命金額</label><input id="setFee" type="number" min="0"></div>
 <div><label>一人最多幾命</label><input id="setMaxLives" type="number" min="1" max="9"></div>
 <div><label>幾張桌／盤</label><input id="setTables" type="number" min="1"></div>
+<div><label>線上報名</label><select id="setRegistration"><option value="open">開放報名</option><option value="closed">截止報名</option></select></div>
 </div>
+<label>群組連結（選手報名頁會看到，貼 LINE 群組邀請連結）</label>
+<input id="setGroupLink" placeholder="https://line.me/ti/g/...">
+<label>獎品說明（選手報名頁會看到，一行一項）</label>
+<textarea id="setPrize" placeholder="冠軍：UX-00 金神杖三件套&#10;亞軍：CX-20 客製化套組 C&#10;季軍：CX-20 客製化套組 C"></textarea>
 <button id="saveSettings">儲存設定</button>
 </section>
 
-<section class="card">
-<h2>自動匯入報名表單</h2>
-<p class="muted">貼上 Google 表單「回覆試算表」的網址，按一次就把名單抓進來。表單需要有「報名暱稱」和「身分證末四碼」兩個問題；命數和正式／候補欄位有就自動讀，沒有就預設 1 命，依報名順序排正式，滿了自動變候補。已報到和已繳費狀態會保留。</p>
-<label>回覆試算表網址</label>
-<input id="formSheetUrl" placeholder="https://docs.google.com/spreadsheets/d/...">
-<button id="importFormBtn">從報名表單自動匯入</button>
-</section>
 
 <section class="card">
 <h2>手動匯入報名名單</h2>
@@ -149,14 +147,22 @@ async function run(action, data = {}) {
     return r;
   } catch (e) { msg("錯誤：" + e.message); throw e; }
 }
+let settingsLoaded = false;
 function render() {
-  if (state && state.formSheetUrl && !$("formSheetUrl").value) $("formSheetUrl").value = state.formSheetUrl;
   if (!state) return;
-  $("setName").value = state.eventName;
-  $("setCapacity").value = state.capacity;
-  $("setFee").value = state.feePerLife;
-  $("setMaxLives").value = state.maxLives || 2;
-  $("setTables").value = state.tables || 4;
+  const editing = ["setName","setPrize","setGroupLink","setCapacity","setFee","setMaxLives","setTables","setRegistration"]
+    .includes(document.activeElement && document.activeElement.id);
+  if (!settingsLoaded || !editing) {
+    $("setName").value = state.eventName;
+    $("setPrize").value = state.prizeText || "";
+    $("setGroupLink").value = state.groupLink || "";
+    $("setCapacity").value = state.capacity;
+    $("setFee").value = state.feePerLife;
+    $("setMaxLives").value = state.maxLives || 2;
+    $("setTables").value = state.tables || 4;
+    $("setRegistration").value = state.registrationOpen === false ? "closed" : "open";
+    settingsLoaded = true;
+  }
   const arrived = state.players.filter(p => p.arrived);
   const paidLives = state.players.filter(p => p.paid && p.kind !== "候補").reduce((a,p)=>a+p.lives,0);
   const waitArrived = arrived.filter(p => p.kind === "候補").length;
@@ -177,9 +183,9 @@ function render() {
   $("tbody").innerHTML = state.players
     .filter(p => !q || p.name.includes(q))
     .map(p => `<tr>
-      <td><strong>${escapeHtml(p.name)}</strong></td>
+      <td><strong>${escapeHtml(p.name)}</strong>${p.groupName ? "<br><small>群組：" + escapeHtml(p.groupName) + "</small>" : ""}${p.phone ? "<br><small>" + escapeHtml(p.phone) + "</small>" : ""}</td>
       <td>••${escapeHtml(String(p.pin).slice(-2))}</td>
-      <td><span class="pill">${p.kind}</span> ${p.lives} 命 <button class="secondary" onclick="addLife('${p.id}')">加一命</button></td>
+      <td><span class="pill">${p.kind}</span> ${p.lives} 命 <button class="secondary" onclick="addLife('${p.id}')">加一命</button> <button class="secondary" onclick="deletePlayer('${p.id}','${escapeHtml(p.name)}')">刪除</button></td>
       <td>${p.arrived ? '<span class="ok">已報到</span>' : '<span class="warn">未到</span>'}
         <button class="secondary" onclick="toggleArrived('${p.id}',${!p.arrived})">${p.arrived ? "取消" : "手動報到"}</button></td>
       <td>${p.kind === "候補" ? '<span class="muted">等待遞補</span>' :
@@ -229,6 +235,7 @@ $("addPlayerBtn").onclick = async () => {
 };
 window.setDelayed = async (matchId, value) => { await run("setDelayed", {matchId, value}); msg(value ? "已標記晚點打，選手看得到" : "已取消晚點打"); };
 window.setWinner = async (matchId, side) => { if (!confirm("確認這位選手獲勝並晉級？")) return; await run("setWinner", {matchId, side}); msg("已晉級"); };
+window.deletePlayer = async (id, name) => { if (!confirm("確定刪除「" + name + "」？刪掉後候補會照順序自動遞補。")) return; await run("deletePlayer", {id}); msg("已刪除 " + name); };
 window.togglePaid = async (id, value) => { await run("setPaid", {id, value}); msg("收費狀態已更新"); };
 window.toggleArrived = async (id, value) => { await run("setArrived", {id, value}); msg("報到狀態已更新"); };
 
@@ -237,10 +244,13 @@ $("search").oninput = render;
 $("saveSettings").onclick = async () => {
   await run("saveSettings", {
     eventName: $("setName").value.trim(),
+    prizeText: $("setPrize").value,
+    groupLink: $("setGroupLink").value.trim(),
     capacity: Number($("setCapacity").value),
     feePerLife: Number($("setFee").value),
     maxLives: Number($("setMaxLives").value),
-    tables: Number($("setTables").value)
+    tables: Number($("setTables").value),
+    registrationOpen: $("setRegistration").value === "open"
   });
   msg("設定已儲存");
 };
@@ -258,13 +268,6 @@ $("importBtn").onclick = async () => {
   await run("importRoster", {players});
   msg("名單已匯入：" + players.length + " 人");
 };
-$("importFormBtn").onclick = async () => {
-  const url = $("formSheetUrl").value.trim();
-  if (!url) { msg("請先貼上回覆試算表網址"); return; }
-  if (!confirm("從報名表單匯入名單？已報到和已繳費狀態會保留。")) return;
-  const r = await run("importFromForm", {sheetUrl: url});
-  if (r && r.imported != null) msg("自動匯入完成：" + r.imported + " 人" + (r.skipped && r.skipped.length ? "，略過末四碼不正確：" + r.skipped.join("、") : ""));
-};
 $("lotteryBtn").onclick = async () => {
   const r = await run("lottery");
   msg(r.promoted && r.promoted.length ? "候補遞補：" + r.promoted.join("、") : "沒有候補遞補（可能席位已滿或候補未到場）");
@@ -277,10 +280,10 @@ $("resetBtn").onclick = async () => {
 };
 $("exportBtn").onclick = () => {
   if (!state) return;
-  const rows = [["暱稱","資格","命數","已報到","已繳費","抽號"]];
+  const rows = [["暱稱","群組暱稱","電話","資格","命數","已報到","已繳費","抽號"]];
   state.players.forEach(p => {
     const nums=[]; (state.slots||[]).forEach((v,i)=>{if(v&&v.playerId===p.id)nums.push(i+1);});
-    rows.push([p.name,p.kind,p.lives,p.arrived?"是":"否",p.paid?"是":"否",nums.join(" ")]);
+    rows.push([p.name,p.groupName||"",p.phone||"",p.kind,p.lives,p.arrived?"是":"否",p.paid?"是":"否",nums.join(" ")]);
   });
   const csv = "\ufeff" + rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\n");
   const a=document.createElement("a");
