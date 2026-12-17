@@ -66,8 +66,10 @@ window.setWinner = async (matchId, side) => {
   catch (e) { $("msg").textContent = e.message; }
 };
 window.setDelayed = async (matchId, value) => {
-  try { await run("setDelayed", {matchId, value}); $("msg").textContent = value ? "已標記晚點打" : "已取消晚點打"; }
-  catch (e) { $("msg").textContent = e.message; }
+  const m = (state.matches || []).find(x => x.id === matchId);
+  if (m) { m.delayed = value; render(); }
+  $("msg").textContent = value ? "已標記晚點打" : "已取消晚點打";
+  try { await run("setDelayed", {matchId, value}); } catch(e) {}
 };
 $("loadBtn").onclick = async () => {
   try { await run("adminState"); $("msg").textContent = "已載入，賽程會自動更新"; }

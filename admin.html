@@ -237,7 +237,12 @@ $("addPlayerBtn").onclick = async () => {
   $("newName").value = ""; $("newPin").value = "";
   msg("選手已新增，請到待收費排隊確認收費");
 };
-window.setDelayed = async (matchId, value) => { await run("setDelayed", {matchId, value}); msg(value ? "已標記晚點打，選手看得到" : "已取消晚點打"); };
+window.setDelayed = async (matchId, value) => {
+  const m = (state.matches || []).find(x => x.id === matchId);
+  if (m) { m.delayed = value; render(); }
+  msg(value ? "已標記晚點打，選手看得到" : "已取消晚點打");
+  try { await run("setDelayed", {matchId, value}); } catch(e) {}
+};
 window.setWinner = async (matchId, side) => { if (!confirm("確認這位選手獲勝並晉級？")) return; await run("setWinner", {matchId, side}); msg("已晉級"); };
 window.setReferee = async (id, value) => { await run("setReferee", {id, value}); msg(value ? "已設為裁判，他的比賽會自動標晚點打" : "已取消裁判"); };
 window.deletePlayer = async (id, name) => { if (!confirm("確定刪除「" + name + "」？刪掉後候補會照順序自動遞補。")) return; await run("deletePlayer", {id}); msg("已刪除 " + name); };
