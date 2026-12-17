@@ -48,15 +48,27 @@ window.BB = (() => {
     let bracketSize = 2;
     while (bracketSize < s.capacity) bracketSize *= 2;
     const rounds = Math.round(Math.log2(bracketSize));
+    // 把選手平均放進對戰表：人數不是 2 的次方時（例如 12 人），
+    // 輪空平均分散，第一輪打完直接進 8 強，不會出現 6 強這種怪輪次
+    const entries = [];
+    s.slots.forEach((v, i) => { if (v) entries.push({playerId: v.playerId, label: v.label, slot: i + 1}); });
+    const pairs = bracketSize / 2;
+    const placed = Array(bracketSize).fill(null);
+    if (entries.length <= pairs) {
+      entries.forEach((e, k) => { placed[Math.floor(k * pairs / entries.length) * 2] = e; });
+    } else {
+      const extra = entries.length - pairs;
+      const fullPairs = new Set();
+      for (let k = 0; k < extra; k++) fullPairs.add(Math.floor((k + 0.5) * pairs / extra));
+      let idx = 0;
+      for (let i = 0; i < pairs; i++) placed[i * 2] = entries[idx++];
+      for (let i = 0; i < pairs; i++) if (fullPairs.has(i)) placed[i * 2 + 1] = entries[idx++];
+    }
     for (let r = 1; r <= rounds; r++) {
       const count = bracketSize / Math.pow(2, r);
       for (let i = 0; i < count; i++) {
         let a = null, b = null;
-        if (r === 1) {
-          const sa = s.slots[i * 2], sb = s.slots[i * 2 + 1];
-          a = sa ? {playerId: sa.playerId, label: sa.label, slot: i * 2 + 1} : null;
-          b = sb ? {playerId: sb.playerId, label: sb.label, slot: i * 2 + 2} : null;
-        }
+        if (r === 1) { a = placed[i * 2]; b = placed[i * 2 + 1]; }
         matches.push({id: "r" + r + "m" + i, round: r, index: i, label: roundLabel(s.capacity, bracketSize, r), a, b, winner: null, empty: false});
       }
     }
