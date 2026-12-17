@@ -134,7 +134,7 @@ window.BB = (() => {
   function applyLocal(s, action, data) {
     if (action === "checkin") {
       const p = s.players.find(x => x.name === String(data.name || "").trim() && x.pin === String(data.pin || "").trim());
-      if (!p) throw new Error("資料不符，請確認暱稱和身分證末四碼");
+      if (!p) throw new Error("資料不符，請確認暱稱和手機末三碼");
       const already = p.arrived;
       p.arrived = true;
       p.checkedAt = p.checkedAt || new Date().toISOString();
@@ -150,13 +150,12 @@ window.BB = (() => {
     if (action === "register") {
       if (s.registrationOpen === false) throw new Error("報名已截止");
       const name = String(data.name || "").trim();
-      const pin = String(data.pin || "").trim();
       if (!name) throw new Error("請輸入暱稱");
-      if (!/^\d{4}$/.test(pin)) throw new Error("身分證末四碼要填四位數字");
       const phone = String(data.phone || "").trim();
       const groupName = String(data.groupName || "").trim();
       if (!/^09\d{8}$/.test(phone.replace(/[\s-]/g, ""))) throw new Error("請填正確的手機號碼（09開頭10碼）");
       if (!groupName) throw new Error("請填群組暱稱");
+      const pin = phone.replace(/[\s-]/g, "").slice(-3);
       const exist = s.players.find(x => x.name === name && x.pin === pin);
       if (exist) return {player: publicPlayer(exist, s), already: true, position: positionOf(s, exist)};
       const formalLives = s.players.filter(x => x.kind !== "候補").reduce((a, x) => a + x.lives, 0);
@@ -197,7 +196,7 @@ window.BB = (() => {
       const pin = String(data.pin || "").trim();
       const lives = Number(data.lives || 1);
       if (!name) throw new Error("請輸入暱稱");
-      if (!/^\d{4}$/.test(pin)) throw new Error("身分證末四碼要是四位數字");
+      if (!/^\d{3}$/.test(pin)) throw new Error("手機末三碼要是三位數字");
       if (!Number.isInteger(lives) || lives < 1 || lives > s.maxLives) throw new Error("命數不正確");
       if (s.players.some(x => x.name === name && x.pin === pin)) throw new Error("這位選手已經在名單裡了");
       s.players.push({id:"p"+Date.now(),name,pin,lives,kind:"正式",arrived:true,paid:false}); rebalance(s);

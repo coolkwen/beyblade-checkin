@@ -78,8 +78,8 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 
 <section class="card">
 <h2>手動匯入報名名單</h2>
-<p class="muted">一行一位，只要暱稱和身分證末四碼<br>例如：K文,1234</p>
-<textarea id="rosterText" placeholder="K文,1234&#10;小明,5678&#10;阿華,9012"></textarea>
+<p class="muted">一行一位，只要暱稱和手機末三碼<br>例如：K文,123</p>
+<textarea id="rosterText" placeholder="K文,123&#10;小明,5678&#10;阿華,9012"></textarea>
 <button id="importBtn">匯入並取代目前名單</button>
 </section>
 
@@ -98,10 +98,10 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 
 <section class="card">
 <h2>現場新增／買命</h2>
-<p class="muted">現場報名的人只要填暱稱和身分證末四碼，新增完直接出現在待收費排隊。要買第二命，在下面名單按他的「加一命」。</p>
+<p class="muted">現場報名的人只要填暱稱和手機末三碼，新增完直接出現在待收費排隊。要買第二命，在下面名單按他的「加一命」。</p>
 <div class="grid">
 <div><label>暱稱</label><input id="newName" placeholder="例如：小明"></div>
-<div><label>身分證末四碼</label><input id="newPin" inputmode="numeric" maxlength="4" placeholder="1234"></div>
+<div><label>手機末三碼</label><input id="newPin" inputmode="numeric" maxlength="3" placeholder="123"></div>
 </div>
 <button id="addPlayerBtn">新增選手（已到場，待收費）</button>
 </section>
@@ -116,7 +116,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 <h2>名單</h2>
 <input id="search" placeholder="搜尋暱稱">
 <div style="overflow:auto"><table>
-<thead><tr><th>選手</th><th>身分證末四碼</th><th>資格／命數</th><th>報到</th><th>收費</th></tr></thead>
+<thead><tr><th>選手</th><th>手機末三碼</th><th>資格／命數</th><th>報到</th><th>收費</th></tr></thead>
 <tbody id="tbody"></tbody>
 </table></div>
 </section>
@@ -188,7 +188,7 @@ function render() {
     .filter(p => !q || p.name.includes(q))
     .map(p => `<tr>
       <td><strong>${escapeHtml(p.name)}${p.isReferee ? "（裁判）" : ""}</strong>${p.groupName ? "<br><small>群組：" + escapeHtml(p.groupName) + "</small>" : ""}${p.phone ? "<br><small>" + escapeHtml(p.phone) + "</small>" : ""}</td>
-      <td>••${escapeHtml(String(p.pin).slice(-2))}</td>
+      <td>${escapeHtml(String(p.pin))}</td>
       <td><span class="pill">${p.kind}</span> ${p.lives} 命 <button class="secondary" onclick="addLife('${p.id}')">加一命</button> <button class="secondary" onclick="setReferee('${p.id}',${!p.isReferee})">${p.isReferee ? "裁判✓" : "設裁判"}</button> <button class="secondary" onclick="deletePlayer('${p.id}','${escapeHtml(p.name)}')">刪除</button></td>
       <td>${p.arrived ? '<span class="ok">已報到</span>' : '<span class="warn">未到</span>'}
         <button class="secondary" onclick="toggleArrived('${p.id}',${!p.arrived})">${p.arrived ? "取消" : "手動報到"}</button></td>
@@ -272,7 +272,7 @@ $("importBtn").onclick = async () => {
   for (const line of $("rosterText").value.split(/\n/).map(x=>x.trim()).filter(Boolean)) {
     const [name, pin, livesRaw, kindRaw] = line.split(/[,，\t]/).map(x=>(x||"").trim());
     const lives = Number(livesRaw || 1);
-    if (!name || !/^\d{4}$/.test(pin)) { msg("格式錯誤：" + line + "（需要暱稱和四位末碼）"); return; }
+    if (!name || !/^\d{3}$/.test(pin)) { msg("格式錯誤：" + line + "（需要暱稱和三位末碼）"); return; }
     if (!Number.isInteger(lives) || lives < 1 || lives > maxLives) { msg(name + " 的命數必須是 1 到 " + maxLives + " 命"); return; }
     players.push({id:"p"+Date.now()+"_"+players.length,name,pin,lives,kind:kindRaw==="候補"?"候補":"正式",arrived:false,paid:false,checkedAt:""});
   }
