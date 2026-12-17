@@ -235,7 +235,7 @@ window.BB = (() => {
       if (!p) throw new Error("找不到選手");
       if (action === "setPaid") {
         if (p.kind === "候補") throw new Error("候補遞補前不能確認收費");
-        p.paid = !!data.value;
+        p.paid = !!data.value; if (p.paid) p.arrived = true;
       } else {
         p.arrived = !!data.value;
         if (!p.arrived) p.paid = false;
