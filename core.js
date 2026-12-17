@@ -180,7 +180,7 @@ window.BB = (() => {
       if (!Number.isInteger(tables) || tables < 1) throw new Error("桌數不正確");
       if (s.players.some(p => p.lives > maxLives)) throw new Error("目前名單有人超過新的最多命數，請先改名單");
       s.eventName = String(data.eventName).trim();
-      s.capacity = capacity; s.feePerLife = fee; s.maxLives = maxLives; s.tables = tables; s.registrationOpen = data.registrationOpen !== false; s.prizeText = String(data.prizeText || ""); s.groupLink = String(data.groupLink || "").trim();
+      s.capacity = capacity; s.feePerLife = fee; s.maxLives = maxLives; s.tables = tables; s.registrationOpen = data.registrationOpen !== false; s.prizeText = String(data.prizeText || ""); s.groupLink = String(data.groupLink || "").trim(); s.notifyEmail = String(data.notifyEmail || "").trim();
       rebalance(s);
       s.slots = []; s.matches = [];
       return {state: s};

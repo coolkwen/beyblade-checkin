@@ -67,6 +67,8 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 </div>
 <label>群組連結（選手報名頁會看到，貼 LINE 群組邀請連結）</label>
 <input id="setGroupLink" placeholder="https://line.me/ti/g/...">
+<label>報名通知 Email（有人報名就寄信通知你，留空不通知）</label>
+<input id="setNotifyEmail" type="email" placeholder="your@gmail.com">
 <label>獎品說明（選手報名頁會看到，一行一項）</label>
 <textarea id="setPrize" placeholder="冠軍：UX-00 金神杖三件套&#10;亞軍：CX-20 客製化套組 C&#10;季軍：CX-20 客製化套組 C"></textarea>
 <button id="saveSettings">儲存設定</button>
@@ -150,12 +152,13 @@ async function run(action, data = {}) {
 let settingsLoaded = false;
 function render() {
   if (!state) return;
-  const editing = ["setName","setPrize","setGroupLink","setCapacity","setFee","setMaxLives","setTables","setRegistration"]
+  const editing = ["setName","setPrize","setGroupLink","setNotifyEmail","setCapacity","setFee","setMaxLives","setTables","setRegistration"]
     .includes(document.activeElement && document.activeElement.id);
   if (!settingsLoaded || !editing) {
     $("setName").value = state.eventName;
     $("setPrize").value = state.prizeText || "";
     $("setGroupLink").value = state.groupLink || "";
+    $("setNotifyEmail").value = state.notifyEmail || "";
     $("setCapacity").value = state.capacity;
     $("setFee").value = state.feePerLife;
     $("setMaxLives").value = state.maxLives || 2;
@@ -246,6 +249,7 @@ $("saveSettings").onclick = async () => {
     eventName: $("setName").value.trim(),
     prizeText: $("setPrize").value,
     groupLink: $("setGroupLink").value.trim(),
+    notifyEmail: $("setNotifyEmail").value.trim(),
     capacity: Number($("setCapacity").value),
     feePerLife: Number($("setFee").value),
     maxLives: Number($("setMaxLives").value),
