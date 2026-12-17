@@ -256,7 +256,7 @@ window.BB = (() => {
     if (action === "draw") {
       const entries = s.players.flatMap(p =>
         p.arrived && p.paid && p.kind !== "候補"
-          ? Array.from({length: p.lives}, (_, i) => ({playerId: p.id, label: p.name + "／命" + (i + 1)}))
+          ? Array.from({length: p.lives}, (_, i) => ({playerId: p.id, label: i === 0 ? p.name : p.name + "／命" + (i + 1)}))
           : []);
       if (!entries.length) throw new Error("尚無已報到且已繳費的選手");
       if (entries.length > s.capacity) throw new Error("已繳費命數超過 " + s.capacity + " 席");
