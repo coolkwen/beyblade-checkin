@@ -51,7 +51,7 @@ window.BB = (() => {
     // 把選手平均放進對戰表：人數不是 2 的次方時（例如 12 人），
     // 輪空平均分散，第一輪打完直接進 8 強，不會出現 6 強這種怪輪次
     const entries = [];
-    s.slots.forEach((v, i) => { if (v) entries.push({playerId: v.playerId, label: v.label, slot: i + 1}); });
+    s.slots.forEach((v, i) => { if (v) entries.push({playerId: v.playerId, label: v.label, slot: i + 1, isReferee: !!((s.players.find(x => x.id === v.playerId) || {}).isReferee)}); });
     const pairs = bracketSize / 2;
     const placed = Array(bracketSize).fill(null);
     if (entries.length <= pairs) {
@@ -74,6 +74,7 @@ window.BB = (() => {
     }
     s.matches = matches;
     resolveAutoMatches(s);
+    s.matches.forEach(m => { if (!m.winner && m.a && m.b && (m.a.isReferee || m.b.isReferee)) m.delayed = true; });
   }
   // 輪空自動晉級：對手那一邊確定沒人（整區都是輪空）時，一路自動晉級到真的要打的那一場。
   // 人數不到席位一半時也適用，不然選手會卡在「等待晉級」沒有按鈕可按。
@@ -218,6 +219,16 @@ window.BB = (() => {
       const formalLives = s.players.filter(x => x.kind !== "候補").reduce((a,x)=>a+x.lives,0);
       if (p.kind !== "候補" && formalLives >= s.capacity) throw new Error("名額已滿（" + s.capacity + " 席），不能再加命");
       p.lives += 1; p.paid = false; s.slots = []; s.matches = []; s.matches = [];
+      return {state: s};
+    }
+    if (action === "setReferee") {
+      const p = s.players.find(x => x.id === data.id);
+      if (!p) throw new Error("找不到選手");
+      p.isReferee = !!data.value;
+      (s.matches || []).forEach(m => {
+        ["a","b","winner"].forEach(k => { if (m[k] && m[k].playerId === p.id) m[k].isReferee = p.isReferee; });
+        if (!m.winner && m.a && m.b && (m.a.isReferee || m.b.isReferee)) m.delayed = true;
+      });
       return {state: s};
     }
     if (action === "setPaid" || action === "setArrived") {

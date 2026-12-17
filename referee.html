@@ -51,8 +51,8 @@ function render() {
   for (const r of rounds) {
     html += `<h3>${matches.find(m => m.round === r).label}</h3>`;
     for (const m of matches.filter(x => x.round === r)) {
-      const a = m.a ? esc(m.a.label) : "等待晉級";
-      const b = m.b ? esc(m.b.label) : "等待晉級";
+      const a = m.a ? esc(m.a.label + (m.a.isReferee ? "（裁判）" : "")) : "等待晉級";
+      const b = m.b ? esc(m.b.label + (m.b.isReferee ? "（裁判）" : "")) : "等待晉級";
       if (m.winner) html += `<div class="match">${a} vs ${b} → 勝：<strong>${esc(m.winner.label)}</strong>${m.auto ? "（輪空）" : ""}</div>`;
       else if (m.a && m.b) html += `<div class="match">${m.delayed ? '<span class="delayed">晚點打</span> ' : ''}<button onclick="setWinner('${m.id}','a')">${a} 勝</button><button onclick="setWinner('${m.id}','b')">${b} 勝</button><button class="secondary" onclick="setDelayed('${m.id}',${!m.delayed})">${m.delayed ? "取消晚點打" : "晚點打"}</button></div>`;
       else html += `<div class="match">${a} vs ${b}</div>`;
