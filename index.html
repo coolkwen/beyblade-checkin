@@ -111,7 +111,9 @@ $("regBtn").onclick = async () => {
     const r = await BB.call("register", {name: $("regName").value, phone: $("regPhone").value, groupName: $("regGroup").value});
     $("regResult").innerHTML = "<strong>" + (r.already ? "你已經報名過了" : "報名成功") + "</strong><br>" +
       r.player.name + "｜" + (r.player.kind === "候補" ? "候補第 " + r.position + " 位（名額已滿）" : "正選第 " + r.position + " 位") +
-      "<br>比賽當天到現場，用同樣的暱稱和末三碼在下面報到，費用現場繳。";
+      "<br>比賽當天到現場，用同樣的暱稱和末三碼在下面報到，費用現場繳。" +
+      "<br><strong>可以填寫下一位參賽者報名資訊</strong>";
+    $("regName").value = ""; $("regPhone").value = ""; $("regGroup").value = "";
     loadRoster();
   } catch (e) { $("regResult").textContent = e.message; }
   $("regBtn").disabled = false;
