@@ -231,8 +231,18 @@ function render() {
   }
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-window.addLife = async (id) => { await run("addLife", {id}); msg("已加一命，請到待收費排隊確認收費"); };
+// 抽號後改名單／收費／設定會清掉抽號和對戰表，先跳警告防誤按
+function confirmClearDraw(){
+  const drawn = state && ((state.slots||[]).some(Boolean) || (state.matches||[]).length);
+  return !drawn || confirm("已經抽號了！這樣做會清掉抽號和對戰表，確定要繼續嗎？");
+}
+function confirmLoseResults(what){
+  const played = state && (state.matches||[]).some(m=>m.winner && !m.auto);
+  return !played || confirm("已經有比賽結果了！" + what + "會清掉晉級結果，確定要繼續嗎？");
+}
+window.addLife = async (id) => { if (!confirmClearDraw()) return; await run("addLife", {id}); msg("已加一命，請到待收費排隊確認收費"); };
 $("addPlayerBtn").onclick = async () => {
+  if (!confirmClearDraw()) return;
   await run("addPlayer", {name: $("newName").value, pin: $("newPin").value, lives: 1, kind: "正式"});
   $("newName").value = ""; $("newPin").value = "";
   msg("選手已新增，請到待收費排隊確認收費");
@@ -245,14 +255,15 @@ window.setDelayed = async (matchId, value) => {
 };
 window.setWinner = async (matchId, side) => { if (!confirm("確認這位選手獲勝並晉級？")) return; await run("setWinner", {matchId, side}); msg("已晉級"); };
 window.setReferee = async (id, value) => { await run("setReferee", {id, value}); msg(value ? "已設為裁判，他的比賽會自動標晚點打" : "已取消裁判"); };
-window.deletePlayer = async (id, name) => { if (!confirm("確定刪除「" + name + "」？刪掉後候補會照順序自動遞補。")) return; await run("deletePlayer", {id}); msg("已刪除 " + name); };
-window.togglePaid = async (id, value) => { await run("setPaid", {id, value}); msg("收費狀態已更新"); };
-window.toggleArrived = async (id, value) => { await run("setArrived", {id, value}); msg("報到狀態已更新"); };
+window.deletePlayer = async (id, name) => { if (!confirm("確定刪除「" + name + "」？刪掉後候補會照順序自動遞補。")) return; if (!confirmClearDraw()) return; await run("deletePlayer", {id}); msg("已刪除 " + name); };
+window.togglePaid = async (id, value) => { if (!confirmClearDraw()) return; await run("setPaid", {id, value}); msg("收費狀態已更新"); };
+window.toggleArrived = async (id, value) => { if (!confirmClearDraw()) return; await run("setArrived", {id, value}); msg("報到狀態已更新"); };
 
 $("loadBtn").onclick = async () => { await run("adminState"); msg("已載入最新資料：" + new Date().toLocaleTimeString()); };
 $("search").oninput = render;
 $("testNotifyBtn").onclick = async () => { try { const r = await run("testNotify"); msg("測試信已寄到 " + r.sentTo + "，去信箱看看（也看一下垃圾信件）"); } catch(e) {} };
 $("saveSettings").onclick = async () => {
+  if (!confirmClearDraw()) return;
   await run("saveSettings", {
     eventName: $("setName").value.trim(),
     prizeText: $("setPrize").value,
@@ -281,11 +292,12 @@ $("importBtn").onclick = async () => {
   msg("名單已匯入：" + players.length + " 人");
 };
 $("lotteryBtn").onclick = async () => {
+  if (!confirmClearDraw()) return;
   const r = await run("lottery");
   msg(r.promoted && r.promoted.length ? "候補遞補：" + r.promoted.join("、") : "沒有候補遞補（可能席位已滿或候補未到場）");
 };
-$("drawBtn").onclick = async () => { await run("draw"); msg("抽號完成"); };
-$("swapBtn").onclick = async () => { await run("swap", {a:$("swapA").value,b:$("swapB").value}); msg("換號完成"); };
+$("drawBtn").onclick = async () => { if (!confirmLoseResults("重新抽號")) return; await run("draw"); msg("抽號完成"); };
+$("swapBtn").onclick = async () => { if (!confirmLoseResults("換號")) return; await run("swap", {a:$("swapA").value,b:$("swapB").value}); msg("換號完成"); };
 $("resetBtn").onclick = async () => {
   if (!confirm("清除全部報到、收費和抽號紀錄？名單會保留。")) return;
   await run("resetDay"); msg("已重置");
