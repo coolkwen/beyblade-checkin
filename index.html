@@ -36,6 +36,14 @@ small{color:#aeb8d4}
     <label for="regGroup">群組暱稱</label>
     <input id="regGroup" autocomplete="off" placeholder="你在 LINE 群組裡的名字">
     <div id="groupLink" style="margin-top:14px;line-height:1.7"></div>
+    <div style="margin:16px 0;line-height:2">
+      <label style="display:block;font-weight:400"><input type="checkbox" class="agree" style="width:auto"> 我已閱讀並同意比賽規則，了解需攜帶 3 顆不重複零件的官方正版陀螺，禁止使用盜版陀螺，同意尊重裁判當下判決與活動規範，活動期間自行保管個人財物</label>
+      <label style="display:block;font-weight:400"><input type="checkbox" class="agree" style="width:auto"> 我了解發射有疑慮要在 5 秒內提出，裁判判決為最終決定</label>
+      <label style="display:block;font-weight:400"><input type="checkbox" class="agree" style="width:auto"> 我已加入 LINE 群組</label>
+      <label style="display:block;font-weight:400"><input type="checkbox" class="agree" style="width:auto"> 我已閱讀並同意場地規範</label>
+      <label style="display:block;font-weight:400"><input type="checkbox" class="agree" style="width:auto"> 我了解需聯絡主辦楷文確認，報名才算完成</label>
+      <label style="display:block;font-weight:400"><input type="checkbox" class="agree" style="width:auto"> 若未提前告知卻沒來，下次報名需先聯絡主辦並完成繳費，才算報名成功</label>
+    </div>
     <button id="regBtn">我要報名</button>
     <div id="regResult" style="margin-top:14px;line-height:1.7"></div>
   </section>
@@ -106,6 +114,9 @@ BB.call("publicRoster", {}).then(r => {
   if (r.groupLink) $("groupLink").innerHTML = '還沒加入群組？<a href="' + r.groupLink.replace(/"/g,"") + '" target="_blank" rel="noopener" style="color:#ffcf3f;font-weight:800">點這裡加入 LINE 群組</a>';
 }).catch(() => { $("eventInfo").textContent = "比賽資訊讀取失敗，請重新整理"; });
 $("regBtn").onclick = async () => {
+  if ([...document.querySelectorAll(".agree")].some(c => !c.checked)) {
+    $("regResult").textContent = "請先勾選全部同意事項，才能報名。"; return;
+  }
   $("regBtn").disabled = true;
   try {
     const r = await BB.call("register", {name: $("regName").value, phone: $("regPhone").value, groupName: $("regGroup").value});
@@ -113,7 +124,7 @@ $("regBtn").onclick = async () => {
       r.player.name + "｜" + (r.player.kind === "候補" ? "候補第 " + r.position + " 位（名額已滿）" : "正選第 " + r.position + " 位") +
       "<br>比賽當天到現場，用同樣的暱稱和末三碼在下面報到，費用現場繳。" +
       "<br><strong>可以填寫下一位參賽者報名資訊</strong>";
-    $("regName").value = ""; $("regPhone").value = ""; $("regGroup").value = "";
+    $("regName").value = ""; $("regPhone").value = ""; $("regGroup").value = ""; document.querySelectorAll(".agree").forEach(c => c.checked = false);
     loadRoster();
   } catch (e) { $("regResult").textContent = e.message; }
   $("regBtn").disabled = false;
